@@ -102,6 +102,22 @@ pub enum TimestampPrecision {
     Nanos,
 }
 
+/// The timezone to use when formatting timestamps.
+///
+/// - `Utc` prints a trailing `Z`.
+/// - `Local` prints the system's local timezone offset.
+/// - `FixedOffsetSeconds` prints a fixed offset in the form `+HH:MM` or `-HH:MM`.
+#[allow(clippy::exhaustive_enums)] // compatibility
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum TimestampTimeZone {
+    /// Use UTC (trailing `Z`).
+    Utc,
+    /// Use the system's local timezone.
+    Local,
+    /// Use a fixed offset in seconds east of UTC.
+    FixedOffsetSeconds(i32),
+}
+
 /// The default timestamp precision is seconds.
 impl Default for TimestampPrecision {
     fn default() -> Self {
@@ -279,6 +295,7 @@ type StyledValue<T> = T;
 pub struct ConfigurableFormat {
     // This format needs to work with any combination of crate features.
     pub(crate) timestamp: Option<TimestampPrecision>,
+    pub(crate) timestamp_tz: TimestampTimeZone,
     pub(crate) module_path: bool,
     pub(crate) target: bool,
     pub(crate) level: bool,
@@ -349,6 +366,12 @@ impl ConfigurableFormat {
         self
     }
 
+    /// Configures which timezone to use for timestamps.
+    pub fn timestamp_timezone(&mut self, tz: TimestampTimeZone) -> &mut Self {
+        self.timestamp_tz = tz;
+        self
+    }
+
     /// Configures the end of line suffix.
     pub fn suffix(&mut self, suffix: &'static str) -> &mut Self {
         self.suffix = suffix;
@@ -379,6 +402,7 @@ impl Default for ConfigurableFormat {
     fn default() -> Self {
         Self {
             timestamp: Some(Default::default()),
+            timestamp_tz: TimestampTimeZone::Utc,
             module_path: false,
             target: true,
             level: true,
@@ -483,10 +507,18 @@ impl ConfigurableFormatWriter<'_> {
             use self::TimestampPrecision::{Micros, Millis, Nanos, Seconds};
             let ts = match self.format.timestamp {
                 None => return Ok(()),
-                Some(Seconds) => self.buf.timestamp_seconds(),
-                Some(Millis) => self.buf.timestamp_millis(),
-                Some(Micros) => self.buf.timestamp_micros(),
-                Some(Nanos) => self.buf.timestamp_nanos(),
+                Some(Seconds) => self
+                    .buf
+                    .timestamp_seconds_with_timezone(self.format.timestamp_tz),
+                Some(Millis) => self
+                    .buf
+                    .timestamp_millis_with_timezone(self.format.timestamp_tz),
+                Some(Micros) => self
+                    .buf
+                    .timestamp_micros_with_timezone(self.format.timestamp_tz),
+                Some(Nanos) => self
+                    .buf
+                    .timestamp_nanos_with_timezone(self.format.timestamp_tz),
             };
 
             self.write_header_value(ts)
@@ -496,6 +528,7 @@ impl ConfigurableFormatWriter<'_> {
             // Trick the compiler to think we have used self.timestamp
             // Workaround for "field is never used: `timestamp`" compiler nag.
             let _ = self.format.timestamp;
+            let _ = self.format.timestamp_tz;
             Ok(())
         }
     }
@@ -663,6 +696,7 @@ mod tests {
         let written = write(ConfigurableFormatWriter {
             format: &ConfigurableFormat {
                 timestamp: None,
+                timestamp_tz: TimestampTimeZone::Utc,
                 module_path: true,
                 target: false,
                 level: true,
@@ -687,6 +721,7 @@ mod tests {
         let written = write(ConfigurableFormatWriter {
             format: &ConfigurableFormat {
                 timestamp: None,
+                timestamp_tz: TimestampTimeZone::Utc,
                 module_path: false,
                 target: false,
                 level: false,
@@ -711,6 +746,7 @@ mod tests {
         let written = write(ConfigurableFormatWriter {
             format: &ConfigurableFormat {
                 timestamp: None,
+                timestamp_tz: TimestampTimeZone::Utc,
                 module_path: true,
                 target: false,
                 level: true,
@@ -735,6 +771,7 @@ mod tests {
         let written = write(ConfigurableFormatWriter {
             format: &ConfigurableFormat {
                 timestamp: None,
+                timestamp_tz: TimestampTimeZone::Utc,
                 module_path: true,
                 target: false,
                 level: true,
@@ -759,6 +796,7 @@ mod tests {
         let written = write(ConfigurableFormatWriter {
             format: &ConfigurableFormat {
                 timestamp: None,
+                timestamp_tz: TimestampTimeZone::Utc,
                 module_path: false,
                 target: false,
                 level: false,
@@ -783,6 +821,7 @@ mod tests {
         let written = write(ConfigurableFormatWriter {
             format: &ConfigurableFormat {
                 timestamp: None,
+                timestamp_tz: TimestampTimeZone::Utc,
                 module_path: false,
                 target: false,
                 level: false,
@@ -807,6 +846,7 @@ mod tests {
         let written = write(ConfigurableFormatWriter {
             format: &ConfigurableFormat {
                 timestamp: None,
+                timestamp_tz: TimestampTimeZone::Utc,
                 module_path: false,
                 target: false,
                 level: false,
@@ -833,6 +873,7 @@ mod tests {
             ConfigurableFormatWriter {
                 format: &ConfigurableFormat {
                     timestamp: None,
+                    timestamp_tz: TimestampTimeZone::Utc,
                     module_path: true,
                     target: true,
                     level: true,
@@ -858,6 +899,7 @@ mod tests {
         let written = write(ConfigurableFormatWriter {
             format: &ConfigurableFormat {
                 timestamp: None,
+                timestamp_tz: TimestampTimeZone::Utc,
                 module_path: true,
                 target: true,
                 level: true,
@@ -884,6 +926,7 @@ mod tests {
             ConfigurableFormatWriter {
                 format: &ConfigurableFormat {
                     timestamp: None,
+                    timestamp_tz: TimestampTimeZone::Utc,
                     module_path: true,
                     target: false,
                     level: true,
@@ -909,6 +952,7 @@ mod tests {
         let written = write(ConfigurableFormatWriter {
             format: &ConfigurableFormat {
                 timestamp: None,
+                timestamp_tz: TimestampTimeZone::Utc,
                 module_path: false,
                 target: false,
                 level: true,
@@ -943,6 +987,7 @@ mod tests {
             ConfigurableFormatWriter {
                 format: &ConfigurableFormat {
                     timestamp: None,
+                    timestamp_tz: TimestampTimeZone::Utc,
                     module_path: false,
                     target: false,
                     level: true,
@@ -980,6 +1025,7 @@ mod tests {
             ConfigurableFormatWriter {
                 format: &ConfigurableFormat {
                     timestamp: None,
+                    timestamp_tz: TimestampTimeZone::Utc,
                     module_path: true,
                     target: true,
                     level: true,
