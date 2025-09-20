@@ -3,7 +3,7 @@ use std::{borrow::Cow, cell::RefCell, env, io};
 use log::{LevelFilter, Log, Metadata, Record, SetLoggerError};
 
 use crate::fmt;
-use crate::fmt::{FormatFn, Formatter};
+use crate::fmt::{FormatFn, Formatter, TimestampTimeZone};
 use crate::writer::{self, Writer};
 
 /// The default name for the environment variable to read filters from.
@@ -328,6 +328,16 @@ impl Builder {
     /// Configures the timestamp to use nanosecond precision.
     pub fn format_timestamp_nanos(&mut self) -> &mut Self {
         self.format_timestamp(Some(fmt::TimestampPrecision::Nanos))
+    }
+
+    /// Configures which timezone to use for timestamps in the default format.
+    ///
+    /// Defaults to UTC. Set to `TimestampTimeZone::Local` to use the system timezone
+    /// or to `TimestampTimeZone::FixedOffsetSeconds(secs)` for a specific offset.
+    #[cfg(feature = "humantime")]
+    pub fn format_timestamp_timezone(&mut self, tz: TimestampTimeZone) -> &mut Self {
+        self.format.default_format.timestamp_timezone(tz);
+        self
     }
 
     /// Configures the end of line suffix.
